@@ -2,8 +2,16 @@ name: Daily YouTube Short Upload
 
 on:
   schedule:
-    # Runs once daily at 13:00 UTC (18:30 IST)
-    - cron: '0 13 * * *'
+    # Twice daily, weekday-optimized for IST (+05:30) & global English peak reach:
+    # Mon-Thu: 17:00 IST (11:30 UTC) & 21:00 IST (15:30 UTC)
+    - cron: '30 11 * * 1-4'
+    - cron: '30 15 * * 1-4'
+    # Friday: 15:30 IST (10:00 UTC) & 20:30 IST (15:00 UTC)
+    - cron: '0 10 * * 5'
+    - cron: '0 15 * * 5'
+    # Sat-Sun: 11:00 IST (05:30 UTC) & 19:30 IST (14:00 UTC)
+    - cron: '30 5 * * 6,0'
+    - cron: '0 14 * * 6,0'
   workflow_dispatch: # Allows 1-click manual trigger from GitHub Actions tab
 
 permissions:
