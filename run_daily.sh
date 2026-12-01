@@ -1,5 +1,9 @@
 #!/bin/bash
 set -e
-export PATH="/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin:$PATH"
-cd /Users/deepansh/viral-video
-/Users/deepansh/viral-video/.venv/bin/python3 /Users/deepansh/viral-video/daily_cron_runner.py
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+cd "$SCRIPT_DIR"
+if [ -x "$SCRIPT_DIR/.venv/bin/python3" ]; then
+  "$SCRIPT_DIR/.venv/bin/python3" "$SCRIPT_DIR/daily_cron_runner.py" "$@"
+else
+  python3 "$SCRIPT_DIR/daily_cron_runner.py" "$@"
+fi

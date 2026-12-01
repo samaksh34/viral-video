@@ -1,13 +1,12 @@
 #!/usr/bin/env python3
 """
-Automated YouTube Uploader for /final directory
+Hidden Atlas — Automated YouTube Uploader for /final directory
 - Detects unuploaded .mp4 videos in the /final folder
 - Pairs them with their corresponding metadata JSON
 - Uploads directly via YouTube Data API v3
 - Tracks uploaded videos in uploaded_registry.json to prevent duplicates
 """
 
-import os
 import sys
 import time
 import json
@@ -18,6 +17,8 @@ from datetime import datetime, timezone
 BASE_DIR = Path(__file__).resolve().parent
 FINAL_DIR = BASE_DIR / "final"
 REGISTRY_FILE = FINAL_DIR / "uploaded_registry.json"
+CONFIG_FILE = BASE_DIR / "channel_config.json"
+
 CLIENT_SECRETS_FILE = BASE_DIR / "client_secret.json"
 if not CLIENT_SECRETS_FILE.exists():
     alt = BASE_DIR / "client_secrets.json"
@@ -25,8 +26,28 @@ if not CLIENT_SECRETS_FILE.exists():
         CLIENT_SECRETS_FILE = alt
 
 TOKEN_FILE = BASE_DIR / "token.json"
-
 SCOPES = ["https://www.googleapis.com/auth/youtube.upload"]
+
+
+def load_channel_config() -> dict:
+    defaults = {
+        "channel_name": "Hidden Atlas",
+        "channel_tagline": "Explore Beyond the Obvious.",
+        "category_id": "27",
+        "default_privacy": "public",
+        "default_hashtags": "#shorts #HiddenAtlas #mystery #history #documentary",
+        "default_tags": ["shorts", "Hidden Atlas", "mystery", "history", "documentary"],
+    }
+    if CONFIG_FILE.exists():
+        try:
+            defaults.update(json.loads(CONFIG_FILE.read_text(encoding="utf-8")))
+        except Exception:
+            pass
+    return defaults
+
+
+CHANNEL_CONFIG = load_channel_config()
+
 
 def load_registry():
     if REGISTRY_FILE.exists():
@@ -36,8 +57,11 @@ def load_registry():
             return {}
     return {}
 
+
 def save_registry(registry):
+    FINAL_DIR.mkdir(parents=True, exist_ok=True)
     REGISTRY_FILE.write_text(json.dumps(registry, indent=2), encoding="utf-8")
+
 
 def get_authenticated_service():
     """Authenticates using stored token or initiates OAuth flow."""
@@ -57,17 +81,19 @@ def get_authenticated_service():
         else:
             if not CLIENT_SECRETS_FILE.exists():
                 print("\n" + "=" * 70)
-                print("⚠️  MISSING: client_secret.json")
+                print("MISSING: client_secret.json")
                 print("=" * 70)
-                print("To give YouTube Studio access, you need a free Google Cloud OAuth key:")
+                print("To connect your Hidden Atlas YouTube channel, create a Google Cloud OAuth key:")
                 print("1. Go to Google Cloud Console: https://console.cloud.google.com")
-                print("2. Create a project (e.g. 'YouTube-Automator')")
-                print("3. Go to 'APIs & Services' -> 'Library' -> search 'YouTube Data API v3' -> click ENABLE")
-                print("4. Go to 'Credentials' -> 'Create Credentials' -> 'OAuth client ID'")
-                print("   - Application type: 'Desktop App'")
-                print("   - Name: 'YouTube Auto Uploader'")
-                print("5. Download the JSON file, rename it to 'client_secret.json', and place it in:")
-                print(f"   {CLIENT_SECRETS_FILE}")
+                print("2. Create a project (e.g. 'Hidden-Atlas-Automation')")
+                print("3. Go to 'APIs & Services' -> 'Library' -> search 'YouTube Data API v3' -> ENABLE")
+                print("4. Configure 'OAuth consent screen' (External, add your channel Gmail as a Test User)")
+                print("5. Go to 'Credentials' -> 'Create Credentials' -> 'OAuth client ID'")
+                print("   - Application type: 'Desktop app'")
+                print("   - Name: 'Hidden Atlas Uploader'")
+                print("6. Download the JSON file, rename it to 'client_secret.json', and place it in:")
+                print(f"   {BASE_DIR / 'client_secret.json'}")
+                print("7. Run: .venv\\Scripts\\python.exe auto_uploader.py --auth-only")
                 print("=" * 70 + "\n")
                 sys.exit(1)
 
@@ -76,17 +102,19 @@ def get_authenticated_service():
             creds = flow.run_local_server(port=0)
 
         TOKEN_FILE.write_text(creds.to_json(), encoding="utf-8")
-        print("✓ Authentication token saved to token.json.")
+        print("[OK] Authentication token saved to token.json.")
 
     return build("youtube", "v3", credentials=creds)
+
 
 def find_metadata_for_video(video_path: Path):
     """Finds matching metadata JSON for a given video."""
     stem = video_path.stem
+    short_stem = stem.replace("_shorts_multiscene", "")
     candidates = [
         video_path.with_name(f"{stem}_metadata.json"),
+        video_path.with_name(f"{short_stem}_metadata.json"),
         video_path.with_suffix(".json"),
-        FINAL_DIR / "carrots_metadata.json"
     ]
     for c in candidates:
         if c.exists():
@@ -94,92 +122,96 @@ def find_metadata_for_video(video_path: Path):
                 return json.loads(c.read_text(encoding="utf-8"))
             except Exception:
                 pass
-    
-    # Fallback default metadata
-    clean_title = stem.replace("_", " ").title()
+
+    clean_title = short_stem.replace("_", " ").title()
     return {
         "title": f"{clean_title} #shorts",
-        "description": f"Interesting animated facts with Dr. Hoot!\n\n#shorts #facts #history",
-        "tags": ["shorts", "facts", "history", "animation"],
-        "privacy": "public"
+        "description": (
+            f"{CHANNEL_CONFIG['channel_name']} — {CHANNEL_CONFIG['channel_tagline']}\n\n"
+            f"{CHANNEL_CONFIG['default_hashtags']}"
+        ),
+        "tags": CHANNEL_CONFIG["default_tags"],
+        "privacy": CHANNEL_CONFIG.get("default_privacy", "public"),
     }
+
 
 def delete_video_assets(video_path: Path):
     """Deletes the video file, metadata, intermediate files, and wipes temp scene images after verified upload."""
     stem = video_path.stem
-    # 1. Delete video file in final/
+    short_stem = stem.replace("_shorts_multiscene", "")
+
     if video_path.exists():
         video_path.unlink()
-        print(f"🗑️ Deleted uploaded video: {video_path.name}")
-    
-    # 2. Delete matching metadata in final/
-    for mf in [video_path.with_name(f"{stem}_metadata.json"), video_path.with_suffix(".json")]:
+        print(f"Deleted uploaded video: {video_path.name}")
+
+    for mf in [
+        video_path.with_name(f"{stem}_metadata.json"),
+        video_path.with_name(f"{short_stem}_metadata.json"),
+        video_path.with_suffix(".json"),
+    ]:
         if mf.exists():
             mf.unlink()
-            print(f"🗑️ Deleted metadata file: {mf.name}")
-    
-    # 3. Clean intermediate files in output/
+            print(f"Deleted metadata file: {mf.name}")
+
     output_dir = BASE_DIR / "output"
     if output_dir.exists():
-        prefix = stem.replace("_shorts_multiscene", "").replace("_shorts", "")
-        # Also handle leading numbering like 01_why_carrots... -> carrots
-        parts = prefix.split("_")
-        candidates = [prefix] + [p for p in parts if len(p) > 3]
+        prefix = short_stem.replace("_shorts", "")
         for f in output_dir.iterdir():
-            if f.is_file() and any(c.lower() in f.name.lower() for c in candidates):
+            if f.is_file() and prefix.lower() in f.name.lower():
                 f.unlink()
-                print(f"🗑️ Cleaned intermediate file: {f.name}")
+                print(f"Cleaned intermediate file: {f.name}")
 
-    # 4. Wipe out all temporary scene images
     try:
         import asset_fetcher
         asset_fetcher.wipe_temp_scene_assets()
     except Exception as e:
         print(f"Notice: could not auto-wipe temp scenes: {e}")
 
-def upload_video(youtube, video_path: Path, metadata: dict):
+
+def upload_video(youtube, video_path: Path, metadata: dict, privacy_override: str | None = None):
     from googleapiclient.http import MediaFileUpload
-    from googleapiclient.errors import HttpError
 
     title = metadata.get("title", f"{video_path.stem} #shorts")
     if "#shorts" not in title.lower():
         title = f"{title} #shorts"
 
-    description = metadata.get("description", "Interesting animated story!\n#shorts")
-    tags = metadata.get("tags", ["#shorts", "facts"])
-    # Strip # from tags list for YouTube tag format
+    description = metadata.get(
+        "description",
+        f"{CHANNEL_CONFIG['channel_name']} — {CHANNEL_CONFIG['channel_tagline']}\n\n{CHANNEL_CONFIG['default_hashtags']}",
+    )
+    tags = metadata.get("tags", CHANNEL_CONFIG["default_tags"])
     clean_tags = [t.lstrip("#") for t in tags]
 
-    privacy_status = metadata.get("privacy", "public")
+    privacy_status = privacy_override or metadata.get("privacy") or CHANNEL_CONFIG.get("default_privacy", "public")
 
     body = {
         "snippet": {
             "title": title[:100],
             "description": description[:5000],
             "tags": clean_tags[:50],
-            "categoryId": "27"  # 27 = Education
+            "categoryId": str(CHANNEL_CONFIG.get("category_id", "27")),
         },
         "status": {
             "privacyStatus": privacy_status,
             "selfDeclaredMadeForKids": False,
-            "embeddable": True
-        }
+            "embeddable": True,
+        },
     }
 
     media = MediaFileUpload(
         str(video_path),
         mimetype="video/mp4",
         chunksize=1024 * 1024 * 4,
-        resumable=True
+        resumable=True,
     )
 
-    print(f"\nUploading to YouTube: {title}")
-    print(f"File: {video_path.name} ({round(video_path.stat().st_size / (1024*1024), 1)} MB)")
+    print(f"\nUploading to YouTube ({privacy_status}): {title}")
+    print(f"File: {video_path.name} ({round(video_path.stat().st_size / (1024 * 1024), 1)} MB)")
 
     request = youtube.videos().insert(
         part="snippet,status",
         body=body,
-        media_body=media
+        media_body=media,
     )
 
     response = None
@@ -191,11 +223,12 @@ def upload_video(youtube, video_path: Path, metadata: dict):
 
     video_id = response.get("id")
     video_url = f"https://youtube.com/shorts/{video_id}"
-    print(f"\n✓ SUCCESS! Uploaded to YouTube:")
+    print(f"\n[OK] SUCCESS! Uploaded to YouTube:")
     print(f"  URL: {video_url}")
     return video_id, video_url
 
-def process_unuploaded_videos():
+
+def process_unuploaded_videos(privacy_override: str | None = None, keep_local: bool = False):
     FINAL_DIR.mkdir(parents=True, exist_ok=True)
     registry = load_registry()
 
@@ -218,36 +251,48 @@ def process_unuploaded_videos():
     for v in pending:
         metadata = find_metadata_for_video(v)
         try:
-            video_id, video_url = upload_video(youtube, v, metadata)
+            video_id, video_url = upload_video(youtube, v, metadata, privacy_override=privacy_override)
             registry[v.name] = {
                 "youtube_id": video_id,
                 "url": video_url,
                 "uploaded_at": datetime.now(timezone.utc).isoformat(),
-                "title": metadata.get("title", v.stem)
+                "title": metadata.get("title", v.stem),
+                "privacy": privacy_override or metadata.get("privacy", CHANNEL_CONFIG.get("default_privacy", "public")),
             }
             save_registry(registry)
-            delete_video_assets(v)
+            if not keep_local:
+                delete_video_assets(v)
         except Exception as e:
-            print(f"❌ Error uploading {v.name}: {e}")
+            print(f"[ERROR] Error uploading {v.name}: {e}")
 
     print("\nBatch processing complete.")
     return len(pending)
 
+
 def main():
-    parser = argparse.ArgumentParser(description="Upload unuploaded videos from /final to YouTube Studio")
+    parser = argparse.ArgumentParser(description="Upload unuploaded Shorts from /final to YouTube")
     parser.add_argument("--watch", action="store_true", help="Run as watcher checking /final every 5 minutes")
+    parser.add_argument("--auth-only", action="store_true", help="Authorize YouTube channel and save token.json without uploading")
+    parser.add_argument("--privacy", choices=["public", "unlisted", "private"], help="Override upload privacy status")
+    parser.add_argument("--keep-local", action="store_true", help="Keep local video and metadata files after upload")
     args = parser.parse_args()
 
+    if args.auth_only:
+        get_authenticated_service()
+        print("YouTube channel authorization verified and ready for automated uploads.")
+        return
+
     if args.watch:
-        print("Started YouTube Uploader watcher (checking every 5 minutes)...")
+        print("Started Hidden Atlas YouTube Uploader watcher (checking every 5 minutes)...")
         while True:
             try:
-                process_unuploaded_videos()
+                process_unuploaded_videos(privacy_override=args.privacy, keep_local=args.keep_local)
             except Exception as e:
                 print(f"Watcher error: {e}")
             time.sleep(300)
     else:
-        process_unuploaded_videos()
+        process_unuploaded_videos(privacy_override=args.privacy, keep_local=args.keep_local)
+
 
 if __name__ == "__main__":
     main()
