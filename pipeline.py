@@ -115,23 +115,44 @@ def _create_atmospheric_fallback(width: int = 1080, height: int = 1920) -> Image
 
 
 async def generate_voiceover(script_segments, out_audio_path, voice: str | None = None, rate: str | None = None):
+    import time
     full_text = " ".join([seg[0] for seg in script_segments])
     temp_vtt = out_audio_path.with_suffix(".vtt")
 
-    tts_voice = voice or CHANNEL_CONFIG.get("voice", "en-US-AndrewMultilingualNeural")
-    tts_rate = rate or CHANNEL_CONFIG.get("voice_rate", "+10%")
+    primary_voice = voice or CHANNEL_CONFIG.get("voice", "en-US-AndrewMultilingualNeural")
+    tts_rate = rate or CHANNEL_CONFIG.get("voice_rate", "+12%")
+    candidate_voices = [primary_voice]
+    for fallback_v in ("en-US-ChristopherNeural", "en-US-GuyNeural", "en-US-EricNeural"):
+        if fallback_v not in candidate_voices:
+            candidate_voices.append(fallback_v)
 
-    cmd = [
-        sys.executable, "-m", "edge_tts",
-        "--text", full_text,
-        "--voice", tts_voice,
-        "--rate", tts_rate,
-        "--write-media", str(out_audio_path),
-        "--write-subtitles", str(temp_vtt),
-    ]
-    proc = subprocess.run(cmd, capture_output=True, text=True)
-    if proc.returncode != 0:
-        raise RuntimeError(f"edge-tts failed: {proc.stderr or proc.stdout}")
+    last_err = ""
+    succeeded = False
+    for v_idx, tts_voice in enumerate(candidate_voices):
+        for attempt in range(2):
+            if v_idx > 0 or attempt > 0:
+                time.sleep(1.5)
+            cmd = [
+                sys.executable, "-m", "edge_tts",
+                "--text", full_text,
+                "--voice", tts_voice,
+                "--rate", tts_rate,
+                "--write-media", str(out_audio_path),
+                "--write-subtitles", str(temp_vtt),
+            ]
+            proc = subprocess.run(cmd, capture_output=True, text=True)
+            if proc.returncode == 0 and out_audio_path.exists() and out_audio_path.stat().st_size > 1000:
+                if v_idx > 0:
+                    print(f"Voiceover succeeded using fallback voice '{tts_voice}'.")
+                succeeded = True
+                break
+            last_err = proc.stderr or proc.stdout
+            print(f"edge-tts attempt failed ({tts_voice}, try {attempt + 1}): {last_err.splitlines()[-1] if last_err else 'unknown error'}")
+        if succeeded:
+            break
+
+    if not succeeded:
+        raise RuntimeError(f"edge-tts failed across all fallback voices: {last_err}")
 
     probe = subprocess.run([FFMPEG_BIN, "-i", str(out_audio_path)], capture_output=True, text=True)
     duration = 32.0

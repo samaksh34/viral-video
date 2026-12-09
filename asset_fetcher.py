@@ -163,26 +163,40 @@ def fetch_scene_assets(topic: dict) -> dict:
     scene_queries = topic.get("scene_queries", {})
     topic_id = topic.get("id", "topic")
     fallback_path = _ensure_fallback_backdrop(TEMP_SCENES_DIR / "_fallback_backdrop.jpg")
-    last_good_path = None
+    fetched_pool = []
+    topic_fallback_q = topic.get("fallback_query") or clean_query(topic.get("title", "").replace("#shorts", ""))
 
     for scene_key, query in scene_queries.items():
-        time.sleep(0.8)
+        time.sleep(0.6)
         out_file = TEMP_SCENES_DIR / f"{topic_id}_{scene_key}.jpg"
 
         if out_file.exists() and out_file.stat().st_size > 15000:
             scene_paths[scene_key] = out_file
-            last_good_path = out_file
+            fetched_pool.append(out_file)
             print(f"  Using cached asset for [{scene_key}]: {out_file.name}")
             continue
 
         print(f"Fetching unique image for [{scene_key}]: '{query}'...")
         success = fetch_single_scene_image(query, out_file)
+        if not success and topic_fallback_q and topic_fallback_q != query:
+            print(f"  Retrying [{scene_key}] with topic fallback '{topic_fallback_q}'...")
+            success = fetch_single_scene_image(topic_fallback_q, out_file)
+
         if success and out_file.exists():
             scene_paths[scene_key] = out_file
-            last_good_path = out_file
+            fetched_pool.append(out_file)
         else:
-            print(f"  [WARN] Could not find image for [{query}], using fallback scene.")
-            scene_paths[scene_key] = last_good_path or fallback_path
+            print(f"  [WARN] Could not find image for [{query}], reusing best topic scene.")
+            if fetched_pool:
+                scene_paths[scene_key] = fetched_pool[len(scene_paths) % len(fetched_pool)]
+            else:
+                scene_paths[scene_key] = fallback_path
+
+    # Replace any early scenes that hit fallback_path if later scenes succeeded
+    if fetched_pool:
+        for idx, k in enumerate(list(scene_paths.keys())):
+            if scene_paths[k] == fallback_path:
+                scene_paths[k] = fetched_pool[idx % len(fetched_pool)]
 
     if not scene_paths:
         scene_paths["hook"] = fallback_path
