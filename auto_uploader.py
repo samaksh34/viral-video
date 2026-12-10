@@ -7,6 +7,7 @@ Hidden Atlas — Automated YouTube Uploader for /final directory
 - Tracks uploaded videos in uploaded_registry.json to prevent duplicates
 """
 
+import os
 import sys
 import time
 import json
@@ -75,10 +76,23 @@ def get_authenticated_service():
         creds = Credentials.from_authorized_user_file(str(TOKEN_FILE), SCOPES)
 
     if not creds or not creds.valid:
+        refreshed = False
         if creds and creds.expired and creds.refresh_token:
             print("Refreshing expired OAuth token...")
-            creds.refresh(Request())
-        else:
+            try:
+                creds.refresh(Request())
+                refreshed = True
+            except Exception as refresh_err:
+                print(f"OAuth refresh failed: {refresh_err}")
+                if os.getenv("GITHUB_ACTIONS"):
+                    print(
+                        "ERROR: YOUTUBE_TOKEN_JSON secret is expired or revoked. "
+                        "Run `python auto_uploader.py --auth-only` locally and update the YOUTUBE_TOKEN_JSON GitHub Secret."
+                    )
+                    sys.exit(1)
+                creds = None
+
+        if not refreshed:
             if not CLIENT_SECRETS_FILE.exists():
                 print("\n" + "=" * 70)
                 print("MISSING: client_secret.json")
