@@ -1,0 +1,24 @@
+{
+  "videos": {
+    "x9r0CRyb1Ps": {
+      "youtube_id": "x9r0CRyb1Ps",
+      "topic_id": "blood_falls_antarctica",
+      "title": "Why a Glacier in Antarctica Bleeds Crimson Red #shorts",
+      "category": "hidden_places",
+      "pillar": "pillar_b_hidden_places",
+      "topic_score": 95,
+      "hook_style": "shock",
+      "hook_text": "In Antarctica's frozen wasteland, a white glacier oozes thick crimson liquid straight onto the ice.",
+      "duration_seconds": 33.41,
+      "scene_count": 6,
+      "procedural_scenes": 2,
+      "ai_generated_scenes": 0,
+      "authentic_ratio": 1.0,
+      "qa_score": 99,
+      "uploaded_at": "2026-12-20T18:10:46.542830+00:00",
+      "checkpoints": {},
+      "diagnostics": []
+    }
+  },
+  "group_summary": {}
+}
