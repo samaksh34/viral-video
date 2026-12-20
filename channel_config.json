@@ -28,5 +28,23 @@
     "science": "the_escalation.mp3",
     "true_stories": "smoking_gun.mp3"
   },
-  "music_volume": 0.11
+  "music_volume": 0.11,
+  "topic_selection": {
+    "mode": "scored_pillar_experiment",
+    "min_score": 70
+  },
+  "visual_engine": {
+    "mode": "hybrid_procedural",
+    "enable_procedural_3d": true,
+    "enable_ai_image_if_configured": true,
+    "enable_ai_video_if_configured": false
+  },
+  "qa_gate": {
+    "enabled": true,
+    "min_score": 85
+  },
+  "analytics": {
+    "learning_enabled": true,
+    "min_group_samples": 3
+  }
 }

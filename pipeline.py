@@ -1,12 +1,15 @@
 #!/usr/bin/env python3
 """
-Hidden Atlas — Automated Multi-Scene YouTube Shorts Generator
-- High-frequency visual pacing (cuts every 2-5 seconds)
-- Dynamic Ken Burns & cinematic camera motion (Push, Pull, Whip Pan, Punch Zoom, Shake)
-- Center-screen kinetic word-by-word typography with golden highlights & drop shadows
-- Adaptive documentary/mystery background music ducked under fast-paced narration
-- Cross-platform support (Windows, macOS, Linux / GitHub Actions)
+Hidden Atlas — Hybrid Multi-Scene Shorts Compositor & Renderer
+- Supports hybrid scene media: procedural 3D/scientific animations, optional AI clips,
+  and parallax-layered authentic Wikimedia references
+- NumPy-accelerated vignette & transitions
+- Adaptive Shorts-safe kinetic typography (auto-shifts during center cutaways)
+- Synchronized narration + category music + documentary Foley SFX
+- Baseline output preserved: 1080x1920, 30 FPS, H.264 CRF 20, AAC 192 kbps
 """
+
+from __future__ import annotations
 
 import os
 import sys
@@ -15,6 +18,7 @@ import math
 import shutil
 import asyncio
 import subprocess
+import numpy as np
 from pathlib import Path
 from PIL import Image, ImageDraw, ImageFont
 
@@ -33,7 +37,7 @@ def load_channel_config() -> dict:
         "channel_name": "Hidden Atlas",
         "channel_tagline": "Explore Beyond the Obvious.",
         "voice": "en-US-AndrewMultilingualNeural",
-        "voice_rate": "+10%",
+        "voice_rate": "+12%",
         "show_avatar_bubble": False,
         "default_music_track": "comfortable_mystery_2.mp3",
         "category_music_map": {},
@@ -85,9 +89,9 @@ SCENE_ASSETS = {}
 TOPIC = {
     "id": "hidden_atlas_sample",
     "category": "lost_civilizations",
-    "title": "The Lost Egyptian City Found Underwater 🌊 #shorts",
-    "hook": "For twelve hundred years, historians thought the ancient city of Heracleion was just a myth.",
-    "keywords": {"TWELVE", "HUNDRED", "MYTH", "OCEAN", "TEMPLES", "STATUES", "GOLD", "SANK", "HIDDEN"},
+    "title": "The Lost Egyptian City Found Underwater #shorts",
+    "hook": "For twelve centuries, historians believed Egypt's grandest port city was nothing more than a legend.",
+    "keywords": {"TWELVE", "LEGEND", "OCEAN", "TEMPLES", "STATUES", "GOLD", "HIDDEN"},
     "tags": ["#shorts", "#HiddenAtlas", "#history", "#mystery", "#lostcivilization"],
 }
 
@@ -102,7 +106,6 @@ def _load_font(path: str | None, size: int):
 
 
 def _create_atmospheric_fallback(width: int = 1080, height: int = 1920) -> Image.Image:
-    """Creates a dark atmospheric documentary backdrop when an asset is unavailable."""
     img = Image.new("RGB", (width, height), (10, 14, 24))
     draw = ImageDraw.Draw(img)
     for y in range(height):
@@ -189,10 +192,6 @@ async def generate_voiceover(script_segments, out_audio_path, voice: str | None 
 
 
 def build_kinetic_word_schedule(timed_subs, keywords_set):
-    """
-    Transforms sentence subtitles into rapid 2-3 word kinetic chunks
-    with exact active-word timing for mobile Shorts center viewing.
-    """
     chunks = []
     for s_start, s_end, sentence in timed_subs:
         words = sentence.upper().split()
@@ -233,8 +232,24 @@ def build_kinetic_word_schedule(timed_subs, keywords_set):
     return chunks
 
 
-def build_scene_schedule(script_segments, total_duration):
-    """Calculates exact start and end times for each visual shot."""
+def build_scene_schedule(script_segments, total_duration, timed_subs=None):
+    # Lock scene cuts directly to exact spoken sentence timestamps when 1:1 aligned
+    if timed_subs and len(timed_subs) == len(script_segments):
+        schedule = []
+        for idx, (seg, sub) in enumerate(zip(script_segments, timed_subs)):
+            text, _weight, scene_key, motion_type = seg
+            start_t = 0.0 if idx == 0 else float(sub[0])
+            end_t = float(total_duration) if idx == len(script_segments) - 1 else float(timed_subs[idx + 1][0])
+            schedule.append({
+                "idx": idx,
+                "scene_key": scene_key,
+                "motion": motion_type,
+                "start": start_t,
+                "end": max(start_t + 0.5, end_t),
+                "text": text,
+            })
+        return schedule
+
     schedule = []
     total_weights = sum(s[1] for s in script_segments)
     curr = 0.0
@@ -253,21 +268,16 @@ def build_scene_schedule(script_segments, total_duration):
     return schedule
 
 
-def create_vignette_overlay(width, height):
-    """Creates a cinematic radial vignette to keep focus locked in the center."""
-    vignette = Image.new("RGBA", (width, height), (0, 0, 0, 0))
-    draw = ImageDraw.Draw(vignette)
-    cx, cy = width // 2, height // 2
-    max_dist = math.sqrt(cx ** 2 + cy ** 2)
-    for r in range(int(max_dist), int(width * 0.4), -25):
-        alpha = int(145 * ((r - width * 0.4) / (max_dist - width * 0.4)) ** 1.8)
-        alpha = min(170, max(0, alpha))
-        draw.ellipse([cx - r, cy - r, cx + r, cy + r], outline=(0, 0, 0, alpha), width=26)
-    return vignette
+def _create_vignette_mask(width: int, height: int) -> np.ndarray:
+    """Builds a smooth radial brightness multiplier mask [height, width, 1] in float32."""
+    yy, xx = np.mgrid[0:height, 0:width]
+    cx, cy = width / 2.0, height / 2.0
+    dist = np.sqrt(((xx - cx) / (width * 0.58)) ** 2 + ((yy - cy) / (height * 0.52)) ** 2)
+    vign = 1.0 - np.clip((dist - 0.55) * 0.68, 0.0, 0.58)
+    return vign[:, :, None].astype(np.float32)
 
 
 def get_scene_frame(scene_img, t_rel, dur, motion_type, target_w=1080, target_h=1920, shake=0):
-    """Applies dynamic cinematic camera motion to the pre-scaled scene frame."""
     nw, nh = scene_img.size
     if nw < target_w or nh < target_h:
         base_scale = max(target_w / nw, target_h / nh) * 1.15
@@ -328,7 +338,48 @@ def _pick_bg_track(topic: dict) -> Path:
     return ASSETS_DIR / track_name
 
 
-def render_multi_scene_shorts(audio_path, duration, timed_subs, out_video_path, scene_assets=None):
+def _render_hybrid_scene_frame(
+    scene_key: str,
+    cur_img: Image.Image,
+    t_rel: float,
+    dur: float,
+    motion_type: str,
+    width: int,
+    height: int,
+    shake_amt: int,
+    scene_meta: dict | None,
+) -> tuple[Image.Image, bool]:
+    """Routes frame generation between procedural 3D/scientific presets and layered reference frames."""
+    if scene_meta and scene_meta.get("engine") == "procedural_3d":
+        from visual import procedural_engine
+        preset = scene_meta.get("procedural_preset")
+        label = scene_meta.get("label", "")
+        if preset == "cosmic_void_3d":
+            return procedural_engine.render_cosmic_void_3d(cur_img, t_rel, dur, width, height, label=label), True
+        if preset == "pyramid_muon_cutaway":
+            return procedural_engine.render_pyramid_muon_cutaway(cur_img, t_rel, dur, width, height, label=label), True
+        if preset == "geological_strata":
+            return procedural_engine.render_geological_strata(cur_img, t_rel, dur, width, height, label=label), True
+        if preset == "map_radar_pinpoint":
+            return procedural_engine.render_map_radar_pinpoint(cur_img, t_rel, dur, width, height, label=label), True
+
+    base_frame = get_scene_frame(cur_img, t_rel, dur, motion_type, width, height, shake=shake_amt)
+    try:
+        from visual import procedural_engine
+        return procedural_engine.render_layered_reference_frame(base_frame, t_rel, width, height), False
+    except Exception:
+        return base_frame, False
+
+
+def render_multi_scene_shorts(
+    audio_path,
+    duration,
+    timed_subs,
+    out_video_path,
+    scene_assets=None,
+    visual_provenance=None,
+    storyboard=None,
+):
     width, height = 1080, 1920
     fps = 30
     total_frames = int(duration * fps)
@@ -348,7 +399,6 @@ def render_multi_scene_shorts(audio_path, duration, timed_subs, out_video_path, 
         else:
             im = fallback_bg
 
-        # Pre-scale once so per-frame zoom/crop stays fast even on huge images
         sw, sh = im.size
         base_scale = max(width / sw, height / sh) * 1.15
         pre_w, pre_h = max(width, int(sw * base_scale)), max(height, int(sh * base_scale))
@@ -356,33 +406,51 @@ def render_multi_scene_shorts(audio_path, duration, timed_subs, out_video_path, 
             im = im.resize((pre_w, pre_h), Image.Resampling.LANCZOS)
         loaded_scenes[k] = im
 
-    if loaded_scenes:
-        first_valid = next(iter(loaded_scenes.values()))
-    else:
-        first_valid = fallback_bg
+    first_valid = next(iter(loaded_scenes.values())) if loaded_scenes else fallback_bg
 
-    schedule = build_scene_schedule(TOPIC["script"], duration)
+    schedule = build_scene_schedule(TOPIC["script"], duration, timed_subs=timed_subs)
     keywords_set = set(TOPIC.get("keywords", []))
     kinetic_chunks = build_kinetic_word_schedule(timed_subs, keywords_set)
+    scene_meta_map = (visual_provenance or {}).get("scenes", {})
 
     font_main = _load_font(FONT_PATH, 74)
     font_active = _load_font(FONT_PATH, 84)
+    vign_mask = _create_vignette_mask(width, height)
 
-    vignette_overlay = create_vignette_overlay(width, height)
-    white_flash = Image.new("RGB", (width, height), (255, 255, 255))
-
+    # Audio mixing: Voiceover + Category Music + Synchronized Foley SFX
     mixed_audio = OUTPUT_DIR / f"{TOPIC['id']}_voice_mixed.mp3"
+    foley_wav = OUTPUT_DIR / f"{TOPIC['id']}_foley.wav"
+    has_foley = False
+    try:
+        from audio import sound_design
+        sound_design.build_foley_track(schedule, duration, foley_wav, storyboard=storyboard)
+        has_foley = foley_wav.exists() and foley_wav.stat().st_size > 1000
+    except Exception as e:
+        print(f"Notice: Foley synthesis skipped ({e})")
+
     bg_track = _pick_bg_track(TOPIC)
     bg_vol = float(CHANNEL_CONFIG.get("music_volume", 0.11))
-    print(f"Mixing background score ({bg_track.name} at {int(bg_vol * 100)}% volume)...")
+    print(f"Mixing background score ({bg_track.name} at {int(bg_vol * 100)}% volume{' + Foley SFX' if has_foley else ''})...")
 
     fade_out_start = max(1.0, duration - 2.0)
-    if bg_track.exists():
+    if bg_track.exists() and has_foley:
         mix_cmd = [
             FFMPEG_BIN, "-y",
             "-i", str(audio_path),
-            "-stream_loop", "-1",
-            "-i", str(bg_track),
+            "-stream_loop", "-1", "-i", str(bg_track),
+            "-i", str(foley_wav),
+            "-filter_complex",
+            f"[0:a]volume=1.0[v]; [1:a]volume={bg_vol:.2f},afade=t=in:ss=0:d=0.5,afade=t=out:st={fade_out_start:.2f}:d=2[bg]; [2:a]volume=0.22[fx]; [v][bg][fx]amix=inputs=3:duration=first:dropout_transition=2[aout]",
+            "-map", "[aout]",
+            "-c:a", "libmp3lame",
+            "-b:a", "192k",
+            str(mixed_audio),
+        ]
+    elif bg_track.exists():
+        mix_cmd = [
+            FFMPEG_BIN, "-y",
+            "-i", str(audio_path),
+            "-stream_loop", "-1", "-i", str(bg_track),
             "-filter_complex",
             f"[0:a]volume=1.0[v]; [1:a]volume={bg_vol:.2f},afade=t=in:ss=0:d=0.5,afade=t=out:st={fade_out_start:.2f}:d=2[bg]; [v][bg]amix=inputs=2:duration=first:dropout_transition=2[aout]",
             "-map", "[aout]",
@@ -428,10 +496,10 @@ def render_multi_scene_shorts(audio_path, duration, timed_subs, out_video_path, 
     ]
 
     pipe = subprocess.Popen(ffmpeg_cmd, stdin=subprocess.PIPE, stderr=subprocess.PIPE)
-    print(f"Rendering {total_frames} frames ({duration:.1f}s) across {len(schedule)} scenes...")
+    print(f"Rendering {total_frames} frames ({duration:.1f}s) across {len(schedule)} hybrid scenes...")
 
     crossfade_dur = 0.22
-    shake_keywords = {"EXPLOSION", "COLLAPSED", "DISAPPEARED", "SHAKING", "SHOCKWAVE", "TSUNAMI", "ERUPTED", "FLATTENED", "VANISHED"}
+    shake_keywords = {"EXPLOSION", "COLLAPSED", "SHAKING", "SHOCKWAVE", "TSUNAMI", "ERUPTED", "FLATTENED"}
 
     for f in range(total_frames):
         t = f / fps
@@ -448,34 +516,57 @@ def render_multi_scene_shorts(audio_path, duration, timed_subs, out_video_path, 
         t_rel = t - active_scene["start"]
         dur = active_scene["end"] - active_scene["start"]
         cur_img = loaded_scenes.get(active_scene["scene_key"], first_valid)
+        s_meta = scene_meta_map.get(active_scene["scene_key"])
 
         shake_amt = 0
         if any(kw in active_scene["text"].upper() for kw in shake_keywords):
-            if 0.2 < t_rel < 1.3:
-                shake_amt = 10
+            if 0.2 < t_rel < 1.1:
+                shake_amt = 8
 
-        # 1. Base frame render with camera motion
-        frame = get_scene_frame(cur_img, t_rel, dur, active_scene["motion"], width, height, shake=shake_amt)
+        # 1. Base hybrid scene frame
+        frame, is_procedural = _render_hybrid_scene_frame(
+            active_scene["scene_key"],
+            cur_img,
+            t_rel,
+            dur,
+            active_scene["motion"],
+            width,
+            height,
+            shake_amt,
+            s_meta,
+        )
 
-        # 2. Subtle flash cut on scene boundary
-        if t_rel < 0.09:
-            flash_alpha = 0.20 * (1.0 - t_rel / 0.09)
-            frame = Image.blend(frame, white_flash, flash_alpha)
-
-        # 3. Fast crossfade near scene exit
+        # 2. Fast crossfade near scene exit
         time_to_end = active_scene["end"] - t
         if next_scene and 0 <= time_to_end < crossfade_dur:
             alpha = (crossfade_dur - time_to_end) / crossfade_dur
             next_img = loaded_scenes.get(next_scene["scene_key"], first_valid)
-            next_frame = get_scene_frame(
-                next_img, 0.0, next_scene["end"] - next_scene["start"], next_scene["motion"], width, height
+            next_meta = scene_meta_map.get(next_scene["scene_key"])
+            next_frame, _ = _render_hybrid_scene_frame(
+                next_scene["scene_key"],
+                next_img,
+                0.0,
+                next_scene["end"] - next_scene["start"],
+                next_scene["motion"],
+                width,
+                height,
+                0,
+                next_meta,
             )
-            frame = Image.blend(frame, next_frame, alpha * 0.8)
+            arr_a = np.asarray(frame, dtype=np.float32)
+            arr_b = np.asarray(next_frame, dtype=np.float32)
+            arr = arr_a * (1.0 - alpha * 0.85) + arr_b * (alpha * 0.85)
+        else:
+            arr = np.asarray(frame, dtype=np.float32)
 
-        # 4. Cinematic vignette
-        frame.paste(vignette_overlay, (0, 0), vignette_overlay)
+        # 3. Subtle scene-entry flash + fast NumPy radial vignette
+        if t_rel < 0.08:
+            flash = 0.16 * (1.0 - t_rel / 0.08)
+            arr = arr * (1.0 - flash) + 255.0 * flash
+        arr = np.clip(arr * vign_mask, 0, 255).astype(np.uint8)
+        frame = Image.fromarray(arr, mode="RGB")
 
-        # 5. Center-screen kinetic captions (Shorts safe reading zone)
+        # 4. Adaptive Shorts-safe kinetic captions (shift slightly lower on center procedural cutaways)
         active_chunk = None
         for c in kinetic_chunks:
             if c["start"] <= t <= c["end"]:
@@ -484,7 +575,7 @@ def render_multi_scene_shorts(audio_path, duration, timed_subs, out_video_path, 
 
         if active_chunk:
             draw = ImageDraw.Draw(frame)
-            center_y = height // 2 + 120
+            center_y = height // 2 + (360 if is_procedural else 130)
 
             chunk_elements = []
             for w_info in active_chunk["words"]:

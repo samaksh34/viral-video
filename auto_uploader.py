@@ -28,6 +28,11 @@ if not CLIENT_SECRETS_FILE.exists():
 
 TOKEN_FILE = BASE_DIR / "token.json"
 SCOPES = ["https://www.googleapis.com/auth/youtube.upload"]
+ANALYTICS_EXTENDED_SCOPES = [
+    "https://www.googleapis.com/auth/youtube.upload",
+    "https://www.googleapis.com/auth/youtube.readonly",
+    "https://www.googleapis.com/auth/yt-analytics.readonly",
+]
 
 
 def load_channel_config() -> dict:
@@ -64,16 +69,25 @@ def save_registry(registry):
     REGISTRY_FILE.write_text(json.dumps(registry, indent=2), encoding="utf-8")
 
 
-def get_authenticated_service():
+def get_authenticated_service(include_analytics_scopes: bool = False):
     """Authenticates using stored token or initiates OAuth flow."""
     from google.oauth2.credentials import Credentials
     from google_auth_oauthlib.flow import InstalledAppFlow
     from google.auth.transport.requests import Request
     from googleapiclient.discovery import build
 
+    target_scopes = ANALYTICS_EXTENDED_SCOPES if include_analytics_scopes else SCOPES
     creds = None
     if TOKEN_FILE.exists():
-        creds = Credentials.from_authorized_user_file(str(TOKEN_FILE), SCOPES)
+        # Preserve existing token's granted scopes so old upload-only tokens keep refreshing seamlessly
+        try:
+            token_scopes = json.loads(TOKEN_FILE.read_text(encoding="utf-8")).get("scopes") or SCOPES
+        except Exception:
+            token_scopes = SCOPES
+        if include_analytics_scopes and not set(ANALYTICS_SCOPES_ONLY := ANALYTICS_EXTENDED_SCOPES).issubset(set(token_scopes)):
+            creds = None
+        else:
+            creds = Credentials.from_authorized_user_file(str(TOKEN_FILE), token_scopes)
 
     if not creds or not creds.valid:
         refreshed = False
@@ -112,7 +126,7 @@ def get_authenticated_service():
                 sys.exit(1)
 
             print("Opening browser for 1-time YouTube Studio OAuth authorization...")
-            flow = InstalledAppFlow.from_client_secrets_file(str(CLIENT_SECRETS_FILE), SCOPES)
+            flow = InstalledAppFlow.from_client_secrets_file(str(CLIENT_SECRETS_FILE), target_scopes)
             creds = flow.run_local_server(port=0)
 
         TOKEN_FILE.write_text(creds.to_json(), encoding="utf-8")
@@ -211,6 +225,8 @@ def upload_video(youtube, video_path: Path, metadata: dict, privacy_override: st
             "embeddable": True,
         },
     }
+    if metadata.get("contains_synthetic_media"):
+        body["status"]["containsSyntheticMedia"] = True
 
     media = MediaFileUpload(
         str(video_path),
@@ -287,12 +303,13 @@ def main():
     parser = argparse.ArgumentParser(description="Upload unuploaded Shorts from /final to YouTube")
     parser.add_argument("--watch", action="store_true", help="Run as watcher checking /final every 5 minutes")
     parser.add_argument("--auth-only", action="store_true", help="Authorize YouTube channel and save token.json without uploading")
+    parser.add_argument("--include-analytics-scopes", action="store_true", help="Request read-only YouTube Analytics scopes during --auth-only")
     parser.add_argument("--privacy", choices=["public", "unlisted", "private"], help="Override upload privacy status")
     parser.add_argument("--keep-local", action="store_true", help="Keep local video and metadata files after upload")
     args = parser.parse_args()
 
     if args.auth_only:
-        get_authenticated_service()
+        get_authenticated_service(include_analytics_scopes=args.include_analytics_scopes)
         print("YouTube channel authorization verified and ready for automated uploads.")
         return
 
