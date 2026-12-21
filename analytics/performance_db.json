@@ -18,6 +18,25 @@
       "uploaded_at": "2026-12-20T18:10:46.542830+00:00",
       "checkpoints": {},
       "diagnostics": []
+    },
+    "cqj9a6_sRL0": {
+      "youtube_id": "cqj9a6_sRL0",
+      "topic_id": "lake_vostok_buried",
+      "title": "The Giant Lake Buried Under Two Miles of Ice #shorts",
+      "category": "hidden_places",
+      "pillar": "pillar_b_hidden_places",
+      "topic_score": 95,
+      "hook_style": "shock",
+      "hook_text": "Beneath two miles of Antarctic ice sits a freshwater lake the size of Lake Ontario.",
+      "duration_seconds": 31.85,
+      "scene_count": 6,
+      "procedural_scenes": 2,
+      "ai_generated_scenes": 0,
+      "authentic_ratio": 1.0,
+      "qa_score": 98,
+      "uploaded_at": "2026-12-21T20:26:05.512420+00:00",
+      "checkpoints": {},
+      "diagnostics": []
     }
   },
   "group_summary": {}
