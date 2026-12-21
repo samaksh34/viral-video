@@ -37,6 +37,25 @@
       "uploaded_at": "2026-12-21T20:26:05.512420+00:00",
       "checkpoints": {},
       "diagnostics": []
+    },
+    "LgypJoipAVo": {
+      "youtube_id": "LgypJoipAVo",
+      "topic_id": "bloop_ocean_sound",
+      "title": "The Loudest Underwater Sound Ever Recorded #shorts",
+      "category": "unexplained",
+      "pillar": "pillar_b_hidden_places",
+      "topic_score": 91,
+      "hook_style": "shock",
+      "hook_text": "In 1997, Cold War hydrophones caught a mysterious boom echoing across three thousand miles of ocean.",
+      "duration_seconds": 33.19,
+      "scene_count": 6,
+      "procedural_scenes": 0,
+      "ai_generated_scenes": 0,
+      "authentic_ratio": 1.0,
+      "qa_score": 97,
+      "uploaded_at": "2026-12-21T22:45:02.515865+00:00",
+      "checkpoints": {},
+      "diagnostics": []
     }
   },
   "group_summary": {}
