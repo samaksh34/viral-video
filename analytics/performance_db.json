@@ -75,6 +75,25 @@
       "uploaded_at": "2026-12-22T18:08:39.649318+00:00",
       "checkpoints": {},
       "diagnostics": []
+    },
+    "moGFYbgkhJo": {
+      "youtube_id": "moGFYbgkhJo",
+      "topic_id": "paris_catacombs_ossuary",
+      "title": "The 6 Million Skeletons Hidden Beneath Paris #shorts",
+      "category": "hidden_places",
+      "pillar": "pillar_b_hidden_places",
+      "topic_score": 91,
+      "hook_style": "scale",
+      "hook_text": "Few discoveries compare in sheer scale to the 6 million skeletons hidden beneath paris.",
+      "duration_seconds": 31.66,
+      "scene_count": 6,
+      "procedural_scenes": 0,
+      "ai_generated_scenes": 0,
+      "authentic_ratio": 1.0,
+      "qa_score": 94,
+      "uploaded_at": "2026-12-22T21:04:06.628532+00:00",
+      "checkpoints": {},
+      "diagnostics": []
     }
   },
   "group_summary": {}
