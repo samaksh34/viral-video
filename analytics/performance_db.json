@@ -56,6 +56,25 @@
       "uploaded_at": "2026-12-21T22:45:02.515865+00:00",
       "checkpoints": {},
       "diagnostics": []
+    },
+    "yMswo-HmuqM": {
+      "youtube_id": "yMswo-HmuqM",
+      "topic_id": "piri_reis_map",
+      "title": "The 1513 Map That Puzzled Historians for Decades #shorts",
+      "category": "ancient_history",
+      "pillar": "pillar_a_ancient_structures",
+      "topic_score": 91,
+      "hook_style": "shock",
+      "hook_text": "Inside an Ottoman palace in 1929, scholars found a 1513 world map drawn on gazelle skin.",
+      "duration_seconds": 33.07,
+      "scene_count": 6,
+      "procedural_scenes": 0,
+      "ai_generated_scenes": 0,
+      "authentic_ratio": 1.0,
+      "qa_score": 97,
+      "uploaded_at": "2026-12-22T18:08:39.649318+00:00",
+      "checkpoints": {},
+      "diagnostics": []
     }
   },
   "group_summary": {}
