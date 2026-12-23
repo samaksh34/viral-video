@@ -113,6 +113,25 @@
       "uploaded_at": "2026-12-23T18:05:46.663849+00:00",
       "checkpoints": {},
       "diagnostics": []
+    },
+    "5DH2qe6Z-u4": {
+      "youtube_id": "5DH2qe6Z-u4",
+      "topic_id": "baalbek_megaliths",
+      "title": "The 1,650-Ton Stone Never Moved From Its Quarry #shorts",
+      "category": "ancient_history",
+      "pillar": "pillar_a_ancient_structures",
+      "topic_score": 89,
+      "hook_style": "scale",
+      "hook_text": "Few discoveries compare in sheer scale to the 1,650-ton stone never moved from its quarry.",
+      "duration_seconds": 32.28,
+      "scene_count": 6,
+      "procedural_scenes": 0,
+      "ai_generated_scenes": 0,
+      "authentic_ratio": 1.0,
+      "qa_score": 97,
+      "uploaded_at": "2026-12-23T20:51:12.922863+00:00",
+      "checkpoints": {},
+      "diagnostics": []
     }
   },
   "group_summary": {}
