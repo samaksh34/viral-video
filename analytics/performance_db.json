@@ -151,6 +151,25 @@
       "uploaded_at": "2026-12-24T17:56:12.541162+00:00",
       "checkpoints": {},
       "diagnostics": []
+    },
+    "VK2iM4GoVDs": {
+      "youtube_id": "VK2iM4GoVDs",
+      "topic_id": "skara_brae_scotland",
+      "title": "The 5,000-Year-Old Village Older Than Stonehenge #shorts",
+      "category": "lost_civilizations",
+      "pillar": "pillar_a_ancient_structures",
+      "topic_score": 85,
+      "hook_style": "shock",
+      "hook_text": "In 1850, a fierce storm tore open a Scottish hill and uncovered a village older than the pyramids.",
+      "duration_seconds": 34.39,
+      "scene_count": 6,
+      "procedural_scenes": 0,
+      "ai_generated_scenes": 0,
+      "authentic_ratio": 1.0,
+      "qa_score": 94,
+      "uploaded_at": "2026-12-24T20:47:52.698421+00:00",
+      "checkpoints": {},
+      "diagnostics": []
     }
   },
   "group_summary": {}
