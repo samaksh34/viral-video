@@ -132,6 +132,25 @@
       "uploaded_at": "2026-12-23T20:51:12.922863+00:00",
       "checkpoints": {},
       "diagnostics": []
+    },
+    "xPTl3Vk8MSA": {
+      "youtube_id": "xPTl3Vk8MSA",
+      "topic_id": "kailasa_temple_ellora",
+      "title": "The Massive Temple Carved Top-Down From One Rock #shorts",
+      "category": "ancient_history",
+      "pillar": "pillar_a_ancient_structures",
+      "topic_score": 89,
+      "hook_style": "shock",
+      "hook_text": "In India stands a towering temple that wasn't built up—it was carved downward from one cliff.",
+      "duration_seconds": 31.78,
+      "scene_count": 6,
+      "procedural_scenes": 0,
+      "ai_generated_scenes": 0,
+      "authentic_ratio": 1.0,
+      "qa_score": 96,
+      "uploaded_at": "2026-12-24T17:56:12.541162+00:00",
+      "checkpoints": {},
+      "diagnostics": []
     }
   },
   "group_summary": {}
