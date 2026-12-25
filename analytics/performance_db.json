@@ -170,6 +170,25 @@
       "uploaded_at": "2026-12-24T20:47:52.698421+00:00",
       "checkpoints": {},
       "diagnostics": []
+    },
+    "eofdCcAfd60": {
+      "youtube_id": "eofdCcAfd60",
+      "topic_id": "kryptos_cia_sculpture",
+      "title": "The Unsolved Secret Code Inside CIA Headquarters #shorts",
+      "category": "unexplained",
+      "pillar": "pillar_b_hidden_places",
+      "topic_score": 89,
+      "hook_style": "scale",
+      "hook_text": "Few discoveries compare in sheer scale to the unsolved secret code inside cia headquarters.",
+      "duration_seconds": 35.33,
+      "scene_count": 6,
+      "procedural_scenes": 0,
+      "ai_generated_scenes": 0,
+      "authentic_ratio": 1.0,
+      "qa_score": 97,
+      "uploaded_at": "2026-12-25T17:01:57.287663+00:00",
+      "checkpoints": {},
+      "diagnostics": []
     }
   },
   "group_summary": {}
